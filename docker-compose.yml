@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+
+  # ─── Base de Datos MySQL ───────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: minimarket-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: minimarket
+      MYSQL_PASSWORD: minimarket123
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - minimarket-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 10s
+      retries: 10
+      interval: 5s
+
+  # ─── ms-clientes ──────────────────────────────────────────────────
+  ms-clientes:
+    build: ./ms-clientes
+    container_name: ms-clientes
+    restart: on-failure
+    ports:
+      - "8081:8081"
+    environment:
+      DB_HOST: mysql
+      DB_USER: minimarket
+      DB_PASS: minimarket123
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - minimarket-net
+
+  # ─── ms-productos ─────────────────────────────────────────────────
+  ms-productos:
+    build: ./ms-productos
+    container_name: ms-productos
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    environment:
+      DB_HOST: mysql
+      DB_USER: minimarket
+      DB_PASS: minimarket123
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - minimarket-net
+
+  # ─── ms-ventas ────────────────────────────────────────────────────
+  ms-ventas:
+    build: ./ms-ventas
+    container_name: ms-ventas
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    environment:
+      DB_HOST: mysql
+      DB_USER: minimarket
+      DB_PASS: minimarket123
+      CLIENTES_HOST: ms-clientes
+      PRODUCTOS_HOST: ms-productos
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-clientes:
+        condition: service_started
+      ms-productos:
+        condition: service_started
+    networks:
+      - minimarket-net
+
+volumes:
+  mysql_data:
+
+networks:
+  minimarket-net:
+    driver: bridge
